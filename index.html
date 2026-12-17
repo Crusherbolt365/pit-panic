@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pit Panic — a 90-second arena shot-calling game</title>
+<meta name="description" content="Call the objectives, hold the arena for 90 seconds, ride the crowd into Fever. A booth-ready mini-game that runs offline.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+
+  <header class="scorebug" aria-label="Match status">
+    <div class="bug-brand">
+      <span class="bug-tick" aria-hidden="true"></span>
+      <span class="bug-name">Pit Panic</span>
+      <span class="bug-live">Live</span>
+    </div>
+    <div class="bug-cell">
+      <span class="bug-label">Clock</span>
+      <span class="bug-value" id="hudClock">1:30</span>
+    </div>
+    <div class="bug-cell">
+      <span class="bug-label">Score</span>
+      <span class="bug-value" id="hudScore">0</span>
+    </div>
+    <div class="bug-cell">
+      <span class="bug-label">Combo</span>
+      <span class="bug-value" id="hudCombo">—</span>
+    </div>
+    <div class="bug-meter">
+      <span class="bug-label">Integrity <span class="bug-num" id="hudIntegrity">100</span></span>
+      <span class="meter"><span class="meter-fill integrity" id="integrityFill"></span></span>
+    </div>
+    <div class="bug-meter" id="hypeWrap">
+      <span class="bug-label" id="hudHypeLabel">Hype</span>
+      <span class="meter"><span class="meter-fill hype" id="hypeFill"></span></span>
+    </div>
+    <div class="bug-actions">
+      <button class="quiet-btn" id="pauseBtn" type="button">Pause</button>
+      <button class="quiet-btn" id="muteBtn" type="button" aria-pressed="false">Sound on</button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <canvas id="arena" aria-label="Arena. Tap a glowing objective pad to send your squad."></canvas>
+    <p class="hint" id="hint" role="status"></p>
+
+    <section class="screen visible" id="menuScreen" aria-label="Menu">
+      <div class="panel menu-panel">
+        <p class="panel-kicker">90 seconds · one squad · three pads</p>
+        <h1>Pit Panic</h1>
+        <p class="lede">You are the shot-caller. Objectives light up around the arena,
+          contesters move in to drain them, and the crowd is watching your calls.</p>
+        <ol class="how">
+          <li>Tap a glowing pad, or press <span class="keycap">1</span> <span class="keycap">2</span> <span class="keycap">3</span>, to send two squad members. Tap again to reinforce</li>
+          <li>Fill the capture ring before the bar runs out. Lost pads cost arena integrity</li>
+          <li>Chain captures to build combo and hype. Full hype starts Fever: double score</li>
+        </ol>
+        <div class="menu-grid">
+          <div>
+            <h2>Abilities</h2>
+            <ul class="controls">
+              <li><span class="keycap">Q</span> Rally — speed and capture surge</li>
+              <li><span class="keycap">W</span> Flash play — +35 capture, most urgent pad</li>
+              <li><span class="keycap">E</span> Crowd surge — spend 40 hype, clear contesters</li>
+              <li><span class="keycap">P</span> Pause <span class="keycap">M</span> Sound <span class="keycap">Enter</span> Start</li>
+            </ul>
+          </div>
+          <div>
+            <h2>Booth leaderboard</h2>
+            <ol class="leaderboard" id="menuBoard"></ol>
+          </div>
+        </div>
+        <button class="primary-btn" id="startBtn" type="button">Start the match</button>
+        <p class="fineprint">Survive the full 90 seconds for a grade. If integrity hits zero, the arena falls</p>
+      </div>
+    </section>
+
+    <section class="screen" id="pauseScreen" aria-label="Paused">
+      <div class="panel small-panel">
+        <h2 class="panel-title">Paused</h2>
+        <p class="lede">The clock is stopped. The crowd waits.</p>
+        <div class="btn-row">
+          <button class="primary-btn" id="resumeBtn" type="button">Resume</button>
+          <button class="secondary-btn" id="restartBtn" type="button">Restart</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="upgradeScreen" aria-label="Choose an upgrade">
+      <div class="panel upgrade-panel">
+        <p class="panel-kicker">Timeout — pick one</p>
+        <h2 class="panel-title">Upgrade your call</h2>
+        <div class="upgrade-cards" id="upgradeCards"></div>
+        <p class="fineprint">Click a card or press 1, 2, 3. No pick in 12 seconds takes the first card</p>
+      </div>
+    </section>
+
+    <section class="screen" id="resultsScreen" aria-label="Results">
+      <div class="panel results-panel">
+        <div class="result-head">
+          <div>
+            <p class="panel-kicker" id="resultTitle">Arena held</p>
+            <p class="lede" id="resultSub"></p>
+            <p class="result-score"><span id="resultScore">0</span><span class="result-score-label">points</span></p>
+          </div>
+          <div class="result-grade" id="resultGrade" aria-label="Grade">S</div>
+        </div>
+        <dl class="stats">
+          <div><dt>Captures</dt><dd id="statCaptures">0</dd></div>
+          <div><dt>Best combo</dt><dd id="statCombo">—</dd></div>
+          <div><dt>Calls landed</dt><dd id="statAccuracy">—</dd></div>
+          <div><dt>Integrity left</dt><dd id="statIntegrity">0</dd></div>
+        </dl>
+        <div class="name-row" id="nameRow">
+          <label for="nameInput">Name for the booth board</label>
+          <input id="nameInput" type="text" maxlength="14" placeholder="Player" autocomplete="off">
+          <button class="secondary-btn" id="saveScoreBtn" type="button">Save score</button>
+        </div>
+        <ol class="leaderboard" id="resultBoard"></ol>
+        <div class="btn-row">
+          <button class="primary-btn" id="againBtn" type="button">Play again</button>
+          <button class="secondary-btn" id="cardBtn" type="button">Download score card</button>
+          <button class="quiet-btn" id="menuBtn" type="button">Menu</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="lower-third">
+    <div class="pad-buttons" role="group" aria-label="Call an objective">
+      <button class="pad-btn" type="button" data-pad="0"><span class="keycap">1</span> West Vault</button>
+      <button class="pad-btn" type="button" data-pad="1"><span class="keycap">2</span> Mid Relay</button>
+      <button class="pad-btn" type="button" data-pad="2"><span class="keycap">3</span> East Vault</button>
+    </div>
+    <div class="ability-bar" role="group" aria-label="Abilities">
+      <button class="ability" type="button" id="abilityQ">
+        <span class="keycap">Q</span>
+        <span class="ability-name">Rally</span>
+        <span class="cd-text"></span>
+        <span class="cd-track"><span class="cd-fill"></span></span>
+      </button>
+      <button class="ability" type="button" id="abilityW">
+        <span class="keycap">W</span>
+        <span class="ability-name">Flash play</span>
+        <span class="cd-text"></span>
+        <span class="cd-track"><span class="cd-fill"></span></span>
+      </button>
+      <button class="ability" type="button" id="abilityE">
+        <span class="keycap">E</span>
+        <span class="ability-name">Crowd surge</span>
+        <span class="cd-text"></span>
+        <span class="cd-track"><span class="cd-fill"></span></span>
+      </button>
+    </div>
+  </footer>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
